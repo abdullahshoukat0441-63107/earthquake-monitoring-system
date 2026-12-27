@@ -1,0 +1,25 @@
+{
+  "features": [
+    "depth_km",
+    "latitude",
+    "longitude",
+    "region"
+  ],
+  "n_train": 7204,
+  "n_val": 1272,
+  "n_test": 2119,
+  "n_trials": 10,
+  "best_params": {
+    "hidden_units": 128,
+    "dropout": 0.23253984700833435,
+    "lr": 0.007568292060167618,
+    "weight_decay": 0.00048359527764659497
+  },
+  "best_val_mae": 0.5271917581558228,
+  "final_epochs": 18,
+  "test_mae": 0.5168059468269348,
+  "test_rmse": 0.7034892439842224,
+  "test_r2": 0.6394602656364441,
+  "sklearn_baseline_mae": 0.3572204917167784,
+  "mlflow_experiment": "earthquake-magnitude"
+}

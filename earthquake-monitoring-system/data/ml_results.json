@@ -1,0 +1,20 @@
+{
+  "target": "magnitude",
+  "features": [
+    "depth_km",
+    "latitude",
+    "longitude",
+    "region"
+  ],
+  "n_train": 8476,
+  "n_test": 2119,
+  "best_params": {
+    "model__max_depth": 20,
+    "model__min_samples_leaf": 5,
+    "model__n_estimators": 100
+  },
+  "cv_mae": 0.37294254899218143,
+  "test_mae": 0.3572204917167784,
+  "test_rmse": 0.49856466159452995,
+  "test_r2": 0.8189155497841669
+}

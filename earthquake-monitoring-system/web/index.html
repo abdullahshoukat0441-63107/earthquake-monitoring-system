@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earthquake Data Pipeline — PyTorch + MLflow</title>
+<meta name="description" content="A month of worldwide earthquakes from USGS: explore the data, predict magnitudes with the trained PyTorch network, and browse every MLflow-tracked experiment.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">EQ</div>
+      <div>
+        <p class="brand-name">Earthquake Data Pipeline</p>
+        <p class="brand-sub">Project 3 &middot; PyTorch + MLflow</p>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button type="button" data-tab="dashboard" class="active">Dashboard</button>
+      <button type="button" data-tab="predict">Predict</button>
+      <button type="button" data-tab="experiments">Experiments</button>
+      <button type="button" data-tab="pipeline">Pipeline</button>
+    </nav>
+  </div>
+</header>
+
+<!-- ============================== DASHBOARD ============================== -->
+<section id="view-dashboard" class="view">
+  <header class="hero">
+    <h1>Earthquakes in the last 30 days</h1>
+    <p id="lede" class="lede">Loading the data…</p>
+    <canvas id="trace" role="img" aria-label="Seismogram of every earthquake in the period"></canvas>
+    <p class="caption">Each line is one earthquake. The further it reaches from the middle, the stronger it was.</p>
+  </header>
+
+  <div class="inner">
+    <section class="controls" aria-label="Filters">
+      <label>Minimum magnitude: <output id="minMagOut">0</output>
+        <input id="minMag" type="range" min="0" max="7" step="0.5" value="0">
+      </label>
+      <label>Search by place
+        <input id="search" type="search" placeholder="Alaska, Japan, Chile…">
+      </label>
+      <button id="reload" type="button">Reload live data</button>
+    </section>
+    <p id="status" class="status" role="status"></p>
+
+    <p id="empty" class="empty" hidden>No earthquakes match these filters. Lower the minimum magnitude or clear the search box.</p>
+
+    <div id="dash">
+      <dl id="facts" class="facts"></dl>
+
+      <div class="grid">
+        <section class="panel"><h2>How strong were they?</h2><p id="n1" class="note"></p><div class="plot"><canvas id="cMag"></canvas></div></section>
+        <section class="panel"><h2>Where did they happen most?</h2><p id="n2" class="note"></p><div class="plot"><canvas id="cReg"></canvas></div></section>
+        <section class="panel"><h2>How many per day?</h2><p id="n3" class="note"></p><div class="plot"><canvas id="cDay"></canvas></div></section>
+        <section class="panel"><h2>Does depth matter?</h2><p id="n4" class="note"></p><div class="plot"><canvas id="cDepth"></canvas></div></section>
+        <section class="panel wide"><h2>Where in the world</h2><p id="n5" class="note"></p><div class="plot map"><canvas id="cMap"></canvas></div></section>
+      </div>
+
+      <section class="panel">
+        <div class="table-head">
+          <h2>Strongest earthquakes</h2>
+          <label class="check"><input id="onlyTsunami" type="checkbox"> Only tsunami warnings</label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Magnitude</th><th>Place</th><th>Time (UTC)</th><th>Depth</th><th>Tsunami</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== PREDICT ============================== -->
+<section id="view-predict" class="view" hidden>
+  <header class="hero">
+    <h1>Ask the neural network</h1>
+    <p class="lede"><strong>MagnitudeNet</strong>, the PyTorch model trained by <code>torch_ml.py</code>, predicts how strong an
+    earthquake will be from its depth, position and region — the same four features it was trained on.
+    The weights were exported to JSON, so the network runs right here in your browser.</p>
+  </header>
+
+  <div class="inner">
+    <p id="predictLoading" class="status">Loading the trained model…</p>
+
+    <div id="predictBody" hidden>
+      <div class="predict-grid">
+        <section class="panel">
+          <h2>Inputs</h2>
+          <p class="note">Drag a slider or type a value. The model sees depth, latitude, longitude and region, exactly as preprocessed during training.</p>
+
+          <div class="field">
+            <div class="field-label"><label for="pDepth">Depth</label><span class="field-val"><output id="pDepthOut">10</output> km</span></div>
+            <input id="pDepth" type="range" min="0" max="700" step="1" value="10">
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="pLat">Latitude</label><span class="field-val"><output id="pLatOut">38.8</output>&deg;</span></div>
+            <input id="pLat" type="range" min="-90" max="90" step="0.1" value="38.8">
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="pLon">Longitude</label><span class="field-val"><output id="pLonOut">-122.8</output>&deg;</span></div>
+            <input id="pLon" type="range" min="-180" max="180" step="0.1" value="-122.8">
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="pRegion">Region</label></div>
+            <select id="pRegion"></select>
+            <p class="field-hint">Only regions seen during training are listed; rare ones share one bucket, and anything else is treated as unseen.</p>
+          </div>
+
+          <div class="btn-row">
+            <button id="surprise" type="button">Pick a real quake</button>
+            <button id="resetInputs" type="button" class="ghost">Reset</button>
+          </div>
+          <p id="pickedNote" class="picked-note" hidden></p>
+        </section>
+
+        <section class="panel result-panel">
+          <h2>Prediction</h2>
+          <div class="bigmag"><span id="predMag">–</span><span class="maglabel">predicted<br>magnitude</span></div>
+          <p class="classline"><span id="predClass" class="pill classpill">–</span></p>
+          <div class="gauge" aria-hidden="true">
+            <div class="gauge-track"></div>
+            <div class="gauge-marker" id="gaugeMarker" style="left:0%"></div>
+            <div class="gauge-ticks"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span></div>
+          </div>
+          <p id="predNote" class="note">The network's average miss on the held-out test set is &plusmn;0.52 magnitude units (MAE), so treat anything smaller than half a unit as a tie.</p>
+          <div id="compareActual" class="actual" hidden>
+            <h3>Reality check</h3>
+            <p id="actualLine"></p>
+          </div>
+        </section>
+      </div>
+
+      <div class="grid two">
+        <section class="panel">
+          <h2>The model, MagnitudeNet</h2>
+          <p class="note">Two hidden layers with ReLU and dropout, one output. 10,497 parameters — small enough to run in a browser tab.</p>
+          <div class="arch" aria-label="Network architecture: 16 inputs, 128 units, 64 units, 1 output">
+            <div class="arch-box input">16<br><span>features</span></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box">128<br><span>ReLU + dropout</span></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box">64<br><span>ReLU + dropout</span></div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-box out">1<br><span>magnitude</span></div>
+          </div>
+          <dl class="kv" id="netMeta"></dl>
+        </section>
+
+        <section class="panel">
+          <h2>How good is it?</h2>
+          <p class="note">Both models answer the same question on the same held-out test set. The tuned forest is still ahead — exactly what the result files are for.</p>
+          <div class="plot"><canvas id="cPredCompare"></canvas></div>
+          <p class="note" id="predCompareNote"></p>
+          <p class="morelink">Full details and every experiment are in the <button type="button" class="linklike" data-goto="experiments">Experiments tab</button>.</p>
+        </section>
+      </div>
+
+      <p class="smallprint">Educational demo, not a forecast: magnitude is set by the seismic energy released at the source, not by where or how deep a quake happens.
+      Expectations of the model are honest about that — it misses by about half a magnitude unit on average.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== EXPERIMENTS ============================== -->
+<section id="view-experiments" class="view" hidden>
+  <header class="hero">
+    <h1>Every experiment, tracked in MLflow</h1>
+    <p class="lede">The tuning study, its ten Optuna trials, the per-epoch learning curves, the final test scores and the logged model itself —
+    all exported from <code>mlflow.db</code>, the same store the <code>mlflow ui</code> command browses.</p>
+  </header>
+
+  <div class="inner">
+    <p id="expLoading" class="status">Loading the MLflow history…</p>
+
+    <div id="expBody" hidden>
+      <dl id="expFacts" class="facts"></dl>
+
+      <section class="panel">
+        <div class="table-head">
+          <h2>Optuna study: <span class="mono">earthquake-magnitude-tuning</span></h2>
+          <span class="pill ok">10 trials &middot; TPE sampler</span>
+        </div>
+        <p class="note">Each trial trains up to 30 epochs with early stopping and reports its best validation MAE. Trial <strong id="bestTrialNo"></strong> won; its hyperparameters were used for the final retraining.</p>
+        <div class="plot tall"><canvas id="cTrials"></canvas></div>
+        <div class="table-wrap">
+          <table id="trialsTable">
+            <thead><tr><th>Trial</th><th>Hidden units</th><th>Dropout</th><th>Learning rate</th><th>Weight decay</th><th>Val MAE</th><th>Best epoch</th><th>Epochs run</th><th>Time (s)</th></tr></thead>
+            <tbody id="trialRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="table-head">
+          <h2>Learning curves</h2>
+          <label class="check">Run: <select id="curveSelect"></select></label>
+        </div>
+        <p class="note">Training loss (MSE, left axis) and validation MAE (right axis) per epoch, exactly as MLflow logged them — the early-stopping cutoff is visible in the shorter runs.</p>
+        <div class="plot tall"><canvas id="cCurves"></canvas></div>
+      </section>
+
+      <section class="panel">
+        <h2>The final model, as MLflow logged it</h2>
+        <p class="note">The parent run <span class="mono" id="parentRunName">pytorch-mlp</span> holds the winning hyperparameters, the held-out test metrics, the chart, the results file and the model artifact.</p>
+        <div class="run-grid">
+          <div class="run-card">
+            <h3>Run</h3>
+            <dl class="kv" id="runMeta"></dl>
+          </div>
+          <div class="run-card">
+            <h3>Parameters</h3>
+            <dl class="kv" id="runParams"></dl>
+          </div>
+          <div class="run-card">
+            <h3>Test metrics</h3>
+            <dl class="kv" id="runMetrics"></dl>
+          </div>
+          <div class="run-card">
+            <h3>Artifacts &amp; model</h3>
+            <ul class="artifact-list" id="runArtifacts"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Head to head on the held-out test set</h2>
+        <p class="note">2,119 earthquakes neither model ever saw during training. Lower is better for MAE and RMSE; R&sup2; closer to 1 is better.</p>
+        <div class="plot"><canvas id="cTestCompare"></canvas></div>
+        <p class="note" id="testCompareNote"></p>
+        <div class="predimgs">
+          <figure class="imgpanel">
+            <img src="charts/6_predicted_vs_actual.png" alt="Random forest: predicted vs actual magnitude" loading="lazy">
+            <figcaption>sklearn forest (Project 2) &middot; MAE 0.357</figcaption>
+          </figure>
+          <figure class="imgpanel">
+            <img src="charts/7_torch_predicted_vs_actual.png" alt="PyTorch network: predicted vs actual magnitude" loading="lazy">
+            <figcaption>PyTorch net (Project 3) &middot; MAE 0.517</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <div class="callout">
+        <p><strong>This page is a snapshot, the real thing is richer.</strong> Start the MLflow UI on the machine that ran the training:</p>
+        <pre>mlflow ui --port 5000</pre>
+        <p>then open <span class="mono">http://localhost:5000</span> and click through the <span class="mono">earthquake-magnitude</span> experiment — every trial, curve and artifact is there.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== PIPELINE ============================== -->
+<section id="view-pipeline" class="view" hidden>
+  <header class="hero">
+    <h1>How the project fits together</h1>
+    <p class="lede">One pipeline pulls a month of worldwide earthquakes from the USGS API, cleans and validates it,
+    explores it, and feeds two models that try to predict an earthquake's magnitude from its depth and location.</p>
+  </header>
+
+  <div class="inner">
+    <div class="flow">
+      <div class="flow-step"><span class="step-n">1</span><h3>extract.py</h3><p>Calls the USGS API and keeps a raw JSON copy.</p></div>
+      <div class="flow-step"><span class="step-n">2</span><h3>transform.py</h3><p>Cleans with pandas, then validates every row with Pydantic.</p></div>
+      <div class="flow-step"><span class="step-n">3</span><h3>load.py</h3><p>Writes the clean CSV and a JSON copy for the web.</p></div>
+      <div class="flow-step"><span class="step-n">4</span><h3>eda.py</h3><p>Prints a summary and saves five charts.</p></div>
+      <div class="flow-step"><span class="step-n">5</span><h3>ml.py</h3><p>Project 2: sklearn forest in one Pipeline, tuned by GridSearchCV.</p></div>
+      <div class="flow-step"><span class="step-n">6</span><h3>torch_ml.py</h3><p>Project 3: PyTorch network tuned by Optuna, tracked in MLflow.</p></div>
+      <div class="flow-step"><span class="step-n">7</span><h3>web/</h3><p>This dashboard: data, predictions and experiments.</p></div>
+    </div>
+
+    <div class="grid two">
+      <section class="panel">
+        <h2>Run it</h2>
+        <pre>pip install -r requirements.txt
+python main.py</pre>
+        <p class="note">Steps 1&ndash;6 above, end to end. Everything below is produced by that one command.</p>
+        <pre>mlflow ui --port 5000</pre>
+        <p class="note">Browse every experiment at localhost:5000.</p>
+        <pre>python export_web_assets.py</pre>
+        <p class="note">After retraining: refreshes the model weights and MLflow history this page shows.</p>
+        <pre>cd web
+python -m http.server 8000</pre>
+        <p class="note">Serve the dashboard locally (or just deploy it &mdash; it is static).</p>
+      </section>
+
+      <section class="panel">
+        <h2>What a full run produces</h2>
+        <ul class="outputs">
+          <li><span class="mono">data/earthquakes_clean.csv</span> &mdash; cleaned, validated table</li>
+          <li><span class="mono">charts/1&ndash;7_*.png</span> &mdash; EDA charts + predicted-vs-actual for both models</li>
+          <li><span class="mono">web/data/earthquakes.json</span> &mdash; the copy this dashboard reads</li>
+          <li><span class="mono">model/earthquake_model.joblib</span> &mdash; tuned sklearn pipeline (Project 2)</li>
+          <li><span class="mono">model/earthquake_net.pt</span> &mdash; PyTorch weights (Project 3)</li>
+          <li><span class="mono">data/ml_results.json</span> &amp; <span class="mono">data/torch_results.json</span> &mdash; settings and scores</li>
+          <li><span class="mono">mlflow.db</span> &mdash; the whole experiment history</li>
+        </ul>
+        <h3 class="mt">Settings live in one place</h3>
+        <p class="note">The USGS link, the file paths and the MLflow URI are read from the <span class="mono">.env</span> file by <span class="mono">config.py</span> &mdash; change settings there, never in code. <span class="mono">.env.example</span> is the copy-friendly template, and <span class="mono">.gitignore</span> keeps the real one out of git.</p>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>The files</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>File</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">config.py</td><td>URLs and file paths in one place, read from the .env file</td></tr>
+            <tr><td class="mono">.env</td><td>Local settings, never committed to git</td></tr>
+            <tr><td class="mono">extract.py</td><td>Calls the API and keeps a raw JSON copy</td></tr>
+            <tr><td class="mono">models.py</td><td>Pydantic model with the rules each earthquake must pass</td></tr>
+            <tr><td class="mono">transform.py</td><td>Cleans the data with pandas, then validates every row</td></tr>
+            <tr><td class="mono">load.py</td><td>Writes the clean CSV and a JSON file for the web app</td></tr>
+            <tr><td class="mono">eda.py</td><td>Prints a summary and saves 5 charts</td></tr>
+            <tr><td class="mono">ml.py</td><td>Project 2: trains a scikit-learn pipeline to predict magnitude</td></tr>
+            <tr><td class="mono">torch_ml.py</td><td>Project 3: PyTorch network, tuned by Optuna, tracked in MLflow</td></tr>
+            <tr><td class="mono">export_web_assets.py</td><td>Exports the trained weights and the MLflow history for this web app</td></tr>
+            <tr><td class="mono">main.py</td><td>Runs everything in order</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Technologies</h2>
+      <div class="chips" id="techChips">
+        <span>Python</span><span>Requests</span><span>Pandas</span><span>Pydantic</span><span>Matplotlib</span><span>Seaborn</span>
+        <span>scikit-learn</span><span>PyTorch</span><span>Optuna</span><span>MLflow</span><span>Joblib</span><span>HTML/CSS/JavaScript</span><span>Chart.js</span>
+      </div>
+    </section>
+  </div>
+</section>
+
+<footer>
+  <p>Data from the <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php">USGS Earthquake feed</a>,
+  cleaned by a Python ETL pipeline (Requests, Pandas, Pydantic) &middot; magnitudes predicted by a PyTorch network tuned with Optuna,
+  every experiment tracked in MLflow.</p>
+  <p class="mono footer-detail">Dashboard + Prediction + Experiments tabs read the pipeline's own outputs &mdash; run <span>python main.py</span> to refresh them.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
