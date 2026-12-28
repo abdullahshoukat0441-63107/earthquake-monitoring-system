@@ -8,14 +8,12 @@ def save_csv(df):
     os.makedirs(DATA_FOLDER, exist_ok=True)
     df.to_csv(CLEAN_CSV_FILE, index=False)
     print("Saved clean CSV to", CLEAN_CSV_FILE)
-
 def save_for_web(df):
     web = df[["id", "place", "region", "magnitude", "depth_km",
               "latitude", "longitude", "time", "tsunami"]].copy()
     web["time"] = pd.to_datetime(web["time"]).dt.tz_localize("UTC").map(
         lambda t: int(t.timestamp() * 1000)
     )
-
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": API_URL,
