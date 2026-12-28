@@ -23,7 +23,7 @@ def save_for_web(df):
     os.makedirs(os.path.dirname(WEB_DATA_FILE), exist_ok=True)
     with open(WEB_DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))
-    print("Saved web data to", WEB_DATA_)
+    print("Saved web data to", WEB_DATA_FILE)
 
 
 def load(df):
